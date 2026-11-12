@@ -58,6 +58,7 @@ export async function stripe<T>(
       headers: cabecalhos,
       body: corpo ? achatar(corpo).toString() : undefined,
       cache: 'no-store',
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
     return { ok: false, erro: 'Não foi possível falar com o Stripe.' };

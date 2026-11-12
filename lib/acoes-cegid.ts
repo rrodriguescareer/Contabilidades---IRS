@@ -1,6 +1,5 @@
 'use server';
 import { session } from './auth';
-import { supabase } from './supabase';
 import { adminClient } from './admin-client';
 import { criarFichaCliente, temCredenciais } from './cegid';
 
@@ -41,11 +40,22 @@ export async function criarFichaAposOnboarding(): Promise<{ aviso?: string }> {
   await registarComoSistema('cegid_ficha_falhou',
     `NIF ${perfil.nif} · ${r.nifInvalido ? 'NIF recusado' : r.erro}`, { user: context.id, conta, processo });
   if (r.nifInvalido) {
-    const cliente = await supabase();
-    await cliente.from('task_alerts').insert({
-      account_id: context.accounts?.[0]?.id,
-      kind: 'nif_recusado',
-    });
+    /* O alerta para o gabinete. Os clientes não escrevem em task_alerts — a
+       gravação com a sessão do cliente era recusada em silêncio e o gabinete
+       nunca chegava a saber. Vai pelo servidor, uma vez por conta. */
+    if (conta) {
+      try {
+        const admin = adminClient();
+        const { count } = await admin.from('task_alerts').select('id', { count: 'exact', head: true })
+          .eq('account_id', conta).eq('kind', 'nif_recusado').is('resolved_at', null);
+        if (!count) {
+          const { error } = await admin.from('task_alerts').insert({ account_id: conta, kind: 'nif_recusado' });
+          if (error) console.error(JSON.stringify({ event: 'rr_alerta_nif_falhou', erro: error.message }));
+        }
+      } catch (falha) {
+        console.error(JSON.stringify({ event: 'rr_alerta_nif_falhou', erro: String((falha as Error)?.message || falha) }));
+      }
+    }
     return {
       aviso:
         'O NIF indicado não foi aceite pela Autoridade Tributária através do Cegid. Confirme-o em "A minha conta" — sem um NIF válido não consigo submeter a declaração.',

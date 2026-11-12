@@ -109,12 +109,33 @@ function mensagemDaBase(error: { code?: string; message: string }) {
   return 'Não foi possível guardar. Tente outra vez.';
 }
 
+/* As escritas diretas nas tabelas (rendimentos, imóveis, notas, deduções) não
+   trazem mensagens escritas para o cliente: o erro da base fica no registo do
+   servidor e o ecrã recebe uma frase que se percebe. */
+function erroDeEscrita(error: { code?: string; message: string }, onde: string) {
+  console.error(JSON.stringify({ event: 'rr_escrita_falhou', onde, codigo: error.code, erro: error.message }));
+  if (error.code === '42501') return 'O processo não pode ser alterado neste momento.';
+  if (error.code === '23514' || error.code === '22007' || error.code === '22008' || error.code === '22P02') return 'Confirme os valores e as datas: há um campo que não foi aceite.';
+  if (error.code === '23503') return 'Confirme o titular ou o imóvel escolhido.';
+  return 'Não foi possível guardar. Tente outra vez.';
+}
+
 export async function removerMembro(processo: string, pessoa: string): Promise<Resposta> {
   const { erro } = await doProcesso(processo);
   if (erro) return { ok: false, erro };
+  if (!/^[0-9a-f-]{36}$/i.test(String(pessoa))) return { ok: false, erro: 'Membro inválido.' };
   const cliente = await supabase();
   const { error } = await cliente.rpc('remover_membro_agregado', { processo, pessoa });
-  if (error) return { ok: false, erro: error.message };
+  if (error) {
+    console.error(JSON.stringify({ event: 'rr_remover_membro_falhou', codigo: error.code, erro: error.message }));
+    return { ok: false, erro: error.code === '42501' || error.code === '22023' ? mensagemDaBase(error) : 'Não foi possível remover este membro. Tente outra vez ou fale com o contabilista.' };
+  }
+  // Só se diz «removido» depois de confirmar que saiu mesmo.
+  const { data: ainda } = await cliente.from('case_people').select('person_id').eq('case_id', processo).eq('person_id', pessoa).maybeSingle();
+  if (ainda) {
+    console.error(JSON.stringify({ event: 'rr_remover_membro_sem_efeito', processo }));
+    return { ok: false, erro: 'Não foi possível remover este membro. Fale com o contabilista, que trata disto consigo.' };
+  }
   revalidatePath('/app');
   return { ok: true };
 }
@@ -130,7 +151,6 @@ export async function guardarRendimento(processo: string, form: FormData): Promi
 
   const titulo = texto(form, 'titulo') || texto(form, 'tipo') || 'Rendimento';
   const linha = {
-    id: texto(form, 'id', 40) || undefined,
     account_id: conta,
     case_id: processo,
     category: categoria,
@@ -154,11 +174,11 @@ export async function guardarRendimento(processo: string, form: FormData): Promi
     hpp_done: ligado(form, 'hpp_feito'),
   };
 
+  // Um rendimento não se edita: remove-se e cria-se outro (a base só deixa
+  // os clientes inserir e apagar).
   const cliente = await supabase();
-  const { error } = linha.id
-    ? await cliente.from('income_records').update(linha).eq('id', linha.id)
-    : await cliente.from('income_records').insert(linha);
-  if (error) return { ok: false, erro: error.message };
+  const { error } = await cliente.from('income_records').insert(linha);
+  if (error) return { ok: false, erro: erroDeEscrita(error, 'rendimento') };
   revalidatePath('/app');
   return { ok: true };
 }
@@ -167,8 +187,14 @@ export async function removerRendimento(processo: string, id: string): Promise<R
   const { erro } = await doProcesso(processo);
   if (erro) return { ok: false, erro };
   const cliente = await supabase();
-  const { error } = await cliente.from('income_records').delete().eq('id', id).eq('case_id', processo);
-  if (error) return { ok: false, erro: error.message };
+  const { data: apagados, error } = await cliente.from('income_records').delete().eq('id', id).eq('case_id', processo).select('id');
+  if (error) {
+    console.error(JSON.stringify({ event: 'rr_remover_rendimento_falhou', codigo: error.code, erro: error.message }));
+    if (error.code === '23503') return { ok: false, erro: 'Este rendimento tem documentos associados. Apague-os primeiro e volte a tentar.' };
+    return { ok: false, erro: 'Não foi possível remover este rendimento. Se o processo ainda não foi submetido, fale com o contabilista.' };
+  }
+  // Só se diz «removido» se saiu mesmo uma linha.
+  if (!apagados?.length) return { ok: false, erro: 'Não foi possível remover este rendimento. Se o processo ainda não foi submetido, fale com o contabilista.' };
   revalidatePath('/app');
   return { ok: true };
 }
@@ -187,7 +213,7 @@ export async function guardarImovel(processo: string, form: FormData): Promise<R
     kind: texto(form, 'tipo', 10) === 'sale' ? 'sale' : 'rent',
     description: texto(form, 'descricao', 500),
   });
-  if (error) return { ok: false, erro: error.message };
+  if (error) return { ok: false, erro: erroDeEscrita(error, 'imovel') };
   revalidatePath('/app');
   return { ok: true };
 }
@@ -203,7 +229,7 @@ export async function guardarNota(processo: string, aba: string, corpo: string):
       { account_id: conta, case_id: processo, tab: aba, body: corpo.slice(0, 5000), updated_at: new Date().toISOString() },
       { onConflict: 'case_id,tab' },
     );
-  if (error) return { ok: false, erro: error.message };
+  if (error) return { ok: false, erro: erroDeEscrita(error, 'nota') };
   return { ok: true };
 }
 
@@ -228,7 +254,7 @@ export async function guardarDeducoes(processo: string, form: FormData): Promise
     ascendant_expenses: ligado(form, 'ascendant_expenses'),
     updated_at: new Date().toISOString(),
   });
-  if (error) return { ok: false, erro: error.message };
+  if (error) return { ok: false, erro: erroDeEscrita(error, 'deducoes') };
   revalidatePath('/app');
   return { ok: true };
 }
