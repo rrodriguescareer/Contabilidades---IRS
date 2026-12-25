@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import {signInError} from './auth-errors';
-import { supabase, siteUrl } from './supabase';
+import { baseDeDados, siteUrl } from './base-de-dados';
 import { IS_MANAGEMENT } from './app';
 import { acceptedLegal,LEGAL_VERSION } from './legal';
 import { identity } from './auth';
@@ -13,7 +13,7 @@ function error(message: string, path='/entrar'): never { redirect(`${path}?erro=
 export async function signIn(form:FormData){
  const email=text(form,'email').toLowerCase(),password=String(form.get('password')||'');
  if(!email||!password)error('Preencha o email e a palavra-passe.');
- const client=await supabase();
+ const client=await baseDeDados();
  const started=performance.now();
  const {data:auth,error:failure}=await client.auth.signInWithPassword({email,password});
  console.info(JSON.stringify({event:'rr_login_timing',stage:'password',ms:Math.round(performance.now()-started)}));
@@ -44,7 +44,7 @@ export async function signUp(form: FormData) {
   if(await senhaComprometida(password))error(AVISO_SENHA_COMPROMETIDA,'/registar');
   const origin=siteUrl();if(!origin)error('O registo está temporariamente indisponível. Contacte o profissional.','/registar');
 
-  /* O Supabase não diz se o email já existe — protege contra enumeração de
+  /* O registo não diz se o email já existe — protege contra enumeração de
      contas. O efeito é que o registo repetido parece correr bem e o email de
      confirmação nunca chega, e a pessoa fica à espera. Preferimos dizê-lo:
      numa plataforma onde o utilizador é cliente identificado de um gabinete,
@@ -55,31 +55,34 @@ export async function signUp(form: FormData) {
    if(existente===true)error('Já existe uma conta com este email. Entre, ou recupere a palavra-passe.','/registar');
   }catch{/* sem chave de serviço, segue — mais vale registar do que travar */}
 
-  const client=await supabase();
+  const client=await baseDeDados();
   const {data:registo,error:failure}=await client.auth.signUp({email,password,options:{emailRedirectTo:`${origin}/auth/callback?next=/app`,data:{terms_accepted:true,terms_version:LEGAL_VERSION,privacy_version:LEGAL_VERSION}}});
   if(!failure&&registo?.user?.id){const {registarComoSistema}=await import('./atividade');await registarComoSistema('registo',`Registo com ${email}; Termos e Política aceites (versão ${LEGAL_VERSION})`,{user:registo.user.id},true);}
   if (failure){
    console.error(JSON.stringify({event:'rr_registo_falhou',codigo:failure.code,erro:failure.message}));
-   // O Supabase tem a sua própria regra de palavra-passe; se for mais exigente
+   // O servidor pode ter uma regra de palavra-passe mais exigente
    // do que a nossa, diz-se isso em vez de um erro genérico.
    if(failure.code==='weak_password')error('O servidor de autenticação recusou esta palavra-passe por ser fraca. Escolha outra.','/registar');
    error('Não foi possível concluir o registo. Verifique os dados ou tente recuperar o acesso.','/registar');
   }
   redirect('/entrar?mensagem=Confirme%20o%20email%20para%20continuar.%20Depois%20poderá%20preencher%20os%20seus%20dados%20e%20preparar%20o%20IRS.');
 }
-export async function signOut() { const client=await supabase();await client.auth.signOut({ scope: 'local' });redirect('/entrar'); }
+export async function signOut() { const client=await baseDeDados();await client.auth.signOut({ scope: 'local' });redirect('/entrar'); }
 export async function recover(form: FormData) {
   if(process.env.AUTH_EMAIL_BRANDING_READY!=='true')error('A recuperação por email está temporariamente indisponível. Contacte o contabilista.','/recuperar');
   const origin=siteUrl();if (!origin) error('Falta configurar o endereço público da aplicação.','/recuperar');
-  const client=await supabase();
+  const client=await baseDeDados();
   await client.auth.resetPasswordForEmail(text(form,'email'),{redirectTo:`${origin}/auth/callback?next=/nova-password`});
   redirect('/entrar?mensagem=Se%20existir%20uma%20conta%20associada,%20receberá%20instruções%20para%20recuperar%20o%20acesso.');
 }
 export async function changePassword(form: FormData) {
   const password=String(form.get('password')||'');{const fraca=erroDaPalavraPasse(password,String(form.get('confirmation')??password));if(fraca)error(fraca,'/nova-password');}
   if(await senhaComprometida(password))error(AVISO_SENHA_COMPROMETIDA,'/nova-password');
-  const client=await supabase();const {data:{user}}=await client.auth.getUser();if(!user)error('Abra uma ligação de recuperação válida.');
-  const {error: failure}=await client.auth.updateUser({password});if(failure)error('Não foi possível alterar a palavra-passe.','/nova-password');
+  const client=await baseDeDados();const {data:{user}}=await client.auth.getUser();if(!user)error('Abra uma ligação de recuperação válida.');
+  const {error: failure}=await client.auth.updateUser({password});
+  // Com dois fatores ativos, a recuperação por email também pede o código.
+  if(failure?.code==='insufficient_aal')redirect('/verificar?destino=/nova-password');
+  if(failure)error('Não foi possível alterar a palavra-passe.','/nova-password');
   redirect('/app');
 }
 

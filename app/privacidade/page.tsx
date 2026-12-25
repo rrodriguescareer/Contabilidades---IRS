@@ -70,8 +70,11 @@ export default function Privacy() {
           A plataforma utiliza os seguintes prestadores, que tratam dados por conta do responsável:
         </p>
         <ul>
-          <li><strong>Vercel</strong> — alojamento da aplicação.</li>
-          <li><strong>Supabase</strong> — autenticação, base de dados e armazenamento dos documentos.</li>
+          <li>
+            <strong>AlphaVPS</strong> — alojamento do servidor do responsável, na Alemanha, onde ficam a aplicação, a base
+            de dados e os documentos.
+          </li>
+          <li><strong>Cloudflare</strong> — gestão do domínio e proteção do tráfego entre o navegador e o servidor.</li>
           <li><strong>Resend</strong> — envio de emails da plataforma, como confirmações e convites.</li>
           <li>
             <strong>Stripe</strong> — processamento dos pagamentos. A Stripe recebe os dados de pagamento diretamente;

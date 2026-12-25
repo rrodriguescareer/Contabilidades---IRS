@@ -1,5 +1,5 @@
 import 'server-only';
-import { supabase } from './supabase';
+import { baseDeDados } from './base-de-dados';
 
 /* Um separador, um pedido.
    A função espaco_irs devolve o ecrã inteiro num só JSON,
@@ -28,7 +28,7 @@ export function vistaValida(valor: unknown): string {
 
 /* Só o espaço do cliente: o gabinete vive na plataforma de gestão. */
 export async function carregarEspaco(vista: string, processo: string | null) {
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
 
   /* O Início, o Acompanhamento e o Pagamento leem a mesma função: precisam
      da prontidão, das contagens e do pagamento, que o espaco_irs não traz. */

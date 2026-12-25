@@ -14,7 +14,7 @@ export async function pedirVista(vista: string, processo: string) {
 }
 
 /* ------------------------------------------------------------- escrita */
-import { supabase } from './supabase';
+import { baseDeDados } from './base-de-dados';
 import { encryptSecret } from './secret-crypto';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -74,7 +74,7 @@ export async function guardarMembro(processo: string, form: FormData): Promise<R
     }
   }
 
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { error } = await cliente.rpc('guardar_membro_agregado', {
     processo,
     p_pessoa: id || null,
@@ -124,7 +124,7 @@ export async function removerMembro(processo: string, pessoa: string): Promise<R
   const { erro } = await doProcesso(processo);
   if (erro) return { ok: false, erro };
   if (!/^[0-9a-f-]{36}$/i.test(String(pessoa))) return { ok: false, erro: 'Membro inválido.' };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { error } = await cliente.rpc('remover_membro_agregado', { processo, pessoa });
   if (error) {
     console.error(JSON.stringify({ event: 'rr_remover_membro_falhou', codigo: error.code, erro: error.message }));
@@ -176,7 +176,7 @@ export async function guardarRendimento(processo: string, form: FormData): Promi
 
   // Um rendimento não se edita: remove-se e cria-se outro (a base só deixa
   // os clientes inserir e apagar).
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { error } = await cliente.from('income_records').insert(linha);
   if (error) return { ok: false, erro: erroDeEscrita(error, 'rendimento') };
   revalidatePath('/app');
@@ -186,7 +186,7 @@ export async function guardarRendimento(processo: string, form: FormData): Promi
 export async function removerRendimento(processo: string, id: string): Promise<Resposta> {
   const { erro } = await doProcesso(processo);
   if (erro) return { ok: false, erro };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data: apagados, error } = await cliente.from('income_records').delete().eq('id', id).eq('case_id', processo).select('id');
   if (error) {
     console.error(JSON.stringify({ event: 'rr_remover_rendimento_falhou', codigo: error.code, erro: error.message }));
@@ -205,7 +205,7 @@ export async function guardarImovel(processo: string, form: FormData): Promise<R
   if (erro || !conta) return { ok: false, erro: erro || 'Sem acesso.' };
   const nome = texto(form, 'nome', 100);
   if (nome.length < 2) return { ok: false, erro: 'Dê um nome ao imóvel.' };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { error } = await cliente.from('property_assets').insert({
     account_id: conta,
     case_id: processo,
@@ -222,7 +222,7 @@ export async function guardarImovel(processo: string, form: FormData): Promise<R
 export async function guardarNota(processo: string, aba: string, corpo: string): Promise<Resposta> {
   const { erro, conta } = await doProcesso(processo);
   if (erro || !conta) return { ok: false, erro: erro || 'Sem acesso.' };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { error } = await cliente
     .from('case_notes')
     .upsert(
@@ -239,7 +239,7 @@ export async function guardarDeducoes(processo: string, form: FormData): Promise
   if (erro || !conta) return { ok: false, erro: erro || 'Sem acesso.' };
   const arrendado = ligado(form, 'rented_home');
   const ppr = ligado(form, 'ppr');
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { error } = await cliente.from('case_deductions').upsert({
     case_id: processo,
     account_id: conta,
@@ -263,7 +263,7 @@ export async function guardarDeducoes(processo: string, form: FormData): Promise
 export async function orcamento(processo: string, cupao = '') {
   const { erro, conta } = await doProcesso(processo);
   if (erro || !conta) return { dados: null, erro: erro || 'Sem acesso.' };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data, error } = await cliente.rpc('quote_irs_checkout', {
     account: conta,
     process: processo,
@@ -288,7 +288,7 @@ export async function submeterProcesso(
     return { ok: false, erro: 'Para submeter, confirme os dados e aceite os Termos e Condições.' };
   }
 
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data, error } = await cliente.rpc('submeter_processo', { processo });
   if (error) {
     if (error.code === 'P0004') return { ok: false, erro: 'Este processo já foi submetido.' };
@@ -326,7 +326,7 @@ export async function apagarDocumento(processo: string, documento: string): Prom
   const { erro, cliente: eu } = await doProcesso(processo);
   if (erro || !eu) return { ok: false, erro: erro || 'Sem acesso.' };
   if (!/^[0-9a-f-]{36}$/i.test(documento)) return { ok: false, erro: 'Documento inválido.' };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data: nome } = await cliente.from('documents').select('file_name').eq('id', documento).maybeSingle();
   const { data: caminho, error } = await cliente.rpc('apagar_documento', { p_documento: documento });
   if (error) {
@@ -352,7 +352,7 @@ export async function enviarMensagemAoGabinete(processo: string, corpo: string):
   if (erro || !conta) return { ok: false, erro: erro || 'Sem acesso.' };
   const texto = corpo.trim().slice(0, 4000);
   if (!texto) return { ok: false, erro: 'Escreva a mensagem.' };
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data: msg, error } = await cliente
     .from('messages')
     .insert({ account_id: conta, case_id: processo, body: texto, author_id: eu })

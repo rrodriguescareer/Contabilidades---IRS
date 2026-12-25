@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { identity } from '@/lib/auth';
 import { uuid } from '@/lib/data';
+import { irPara } from '@/lib/ir-para';
 
 /* Abrir ou descarregar um documento enviado pelo cliente. É uma ligação
    normal, não uma ação: abre num separador sem bloqueio de pop-ups e o
@@ -26,5 +27,5 @@ export async function GET(pedido: NextRequest, { params }: { params: Promise<{ i
     .createSignedUrl(data.storage_path, 60, descarregar ? { download: data.file_name } : undefined);
   if (error || !assinado) return new NextResponse('Não foi possível abrir o documento.', { status: 502 });
 
-  return NextResponse.redirect(assinado.signedUrl, { status: 303, headers: { 'Cache-Control': 'no-store' } });
+  return irPara(assinado.signedUrl, 303, { 'Cache-Control': 'no-store' });
 }

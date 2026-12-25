@@ -83,14 +83,9 @@ async function confirmarTipo(documento: string, utilizador: string) {
   const { data: doc } = await admin.from('documents').select('storage_path,mime_type,state,uploaded_by').eq('id', documento).maybeSingle();
   if (!doc || doc.uploaded_by !== utilizador) return false;
   if (doc.state !== 'pending') return true;
-  const { data } = await admin.storage.from('irs-documents').createSignedUrl(doc.storage_path, 60);
-  if (!data?.signedUrl) return true; // ainda não chegou: a base responde
-  const r = await fetch(data.signedUrl, { headers: { Range: 'bytes=0-15' }, cache: 'no-store' }).catch(() => null);
-  if (!r?.ok || !r.body) return true;
-  const leitor = r.body.getReader();
-  const { value } = await leitor.read();
-  void leitor.cancel().catch(() => {});
-  if (value && tipoReal(value) === doc.mime_type) return true;
+  const inicio = await admin.storage.from('irs-documents').primeirosBytes(doc.storage_path);
+  if (!inicio) return true; // ainda não chegou: a base responde
+  if (tipoReal(inicio) === doc.mime_type) return true;
   await admin.storage.from('irs-documents').remove([doc.storage_path]);
   return false;
 }

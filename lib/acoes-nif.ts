@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { identity } from './auth';
-import { supabase } from './supabase';
+import { baseDeDados } from './base-de-dados';
 import { adminClient } from './admin-client';
 
 type Resposta = { ok: boolean; erro?: string; resumo?: string };
@@ -16,7 +16,7 @@ const TRAVAO = 'P0003';
 
 async function marcarParaOGabinete() {
   try {
-    const cliente = await supabase();
+    const cliente = await baseDeDados();
     await cliente.rpc('marcar_conflito_para_o_gabinete', { motivo: 'travao' });
   } catch {
     /* o alerta é um extra: não pode esconder o erro original */
@@ -29,7 +29,7 @@ const MENSAGEM_TRAVAO =
 
 /** O que está em jogo, para o ecrã poder dizê-lo antes de perguntar. */
 export async function verConflito(nif: string) {
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data, error } = await cliente.rpc('conflito_de_nif', { contribuinte: nif });
   if (error) return { tipo: 'erro' as const, erro: error.message };
   return (data || { tipo: 'nenhum' }) as { tipo: string; relacao?: string; com_historico?: boolean };
@@ -42,7 +42,7 @@ export async function verConflito(nif: string) {
    existem, e ninguém tem caminho para eles. */
 export async function apagarContaAnterior(nif: string, confirmacao: string): Promise<Resposta> {
   await identity();
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
   const { data, error } = await cliente.rpc('apagar_conta_do_nif', {
     contribuinte: nif,
     confirmacao,
@@ -79,7 +79,7 @@ export async function apagarContaAnterior(nif: string, confirmacao: string): Pro
    as linhas primeiro — deixaria documentos a apontar para o vazio. */
 export async function migrarDoAgregado(nif: string, confirmacao: string): Promise<Resposta> {
   const { context } = await identity();
-  const cliente = await supabase();
+  const cliente = await baseDeDados();
 
   const { data: plano, error: erroPlano } = await cliente.rpc('preparar_migracao_do_agregado', {
     contribuinte: nif,

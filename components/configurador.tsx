@@ -6,7 +6,7 @@ import e from '@/app/page.module.css';
 
 /* Calculadora pública do preço do IRS.
  *
- * Espelha `price_irs_case` no Supabase, rubrica a rubrica. Se aquela função
+ * Espelha `price_irs_case` na base, rubrica a rubrica. Se aquela função
  * mudar, esta tem de mudar com ela — mostrar aqui um valor e cobrar outro no
  * checkout seria pior do que não mostrar valor nenhum.
  *

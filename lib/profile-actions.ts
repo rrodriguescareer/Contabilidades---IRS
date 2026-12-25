@@ -3,7 +3,7 @@ import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {identity} from './auth';
 import {personError,validEmail} from './validation';
-import {siteUrl} from './supabase';
+import {siteUrl} from './base-de-dados';
 import {senhaComprometida,AVISO_SENHA_COMPROMETIDA} from './password-leak';
 import {erroDaPalavraPasse} from './palavra-passe';
 const value=(form:FormData,key:string)=>String(form.get(key)||'').trim();
@@ -87,16 +87,16 @@ export async function changeEmail(form:FormData){
  if(!validEmail(email)||!password)fail('Indique o novo email e a palavra-passe atual.','/perfil');
  const {data:staff}=await client.rpc('is_staff');if(staff)fail('O email da conta de administração não pode ser alterado nesta área.','/perfil');
  const origin=siteUrl();if(!origin)fail('Serviço temporariamente indisponível.','/perfil');
- const {error:login}=await client.auth.signInWithPassword({email:user.email!,password});if(login)fail('A palavra-passe atual não foi confirmada.','/perfil');
+ const {error:login}=await client.auth.verificarPalavraPasse(user.email!,password);if(login)fail('A palavra-passe atual não foi confirmada.','/perfil');
  const {error}=await client.auth.updateUser({email},{emailRedirectTo:`${origin}/auth/callback?next=/perfil`});
  if(error)fail('Não foi possível solicitar a alteração do email.','/perfil');
- redirect('/perfil?mensagem=Confirme%20a%20alteração%20pelas%20ligações%20enviadas%20por%20email.%20O%20endereço%20só%20muda%20após%20confirmação.');
+ redirect('/perfil?mensagem=Confirme%20a%20alteração%20pela%20ligação%20enviada%20para%20o%20novo%20endereço.%20O%20endereço%20só%20muda%20após%20confirmação.');
 }
 export async function changeOwnPassword(form:FormData){
  const {client,user}=await identity();const current=String(form.get('current_password')||''),password=String(form.get('password')||'');
  {const fraca=erroDaPalavraPasse(password,String(form.get('confirmation')||''));if(fraca)fail(fraca,'/perfil');}
  if(await senhaComprometida(password))fail(AVISO_SENHA_COMPROMETIDA,'/perfil');
- const {error:login}=await client.auth.signInWithPassword({email:user.email!,password:current});if(login)fail('A palavra-passe atual não foi confirmada.','/perfil');
+ const {error:login}=await client.auth.verificarPalavraPasse(user.email!,current);if(login)fail('A palavra-passe atual não foi confirmada.','/perfil');
  const {error}=await client.auth.updateUser({password});if(error)fail('Não foi possível alterar a palavra-passe.','/perfil');
  redirect('/perfil?mensagem=Palavra-passe%20alterada.');
 }

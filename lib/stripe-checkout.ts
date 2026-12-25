@@ -1,6 +1,6 @@
 'use server';
 import { session } from './auth';
-import { siteUrl } from './supabase';
+import { siteUrl } from './base-de-dados';
 import { adminClient } from './admin-client';
 import { uuid } from './data';
 import { stripe, type Sessao } from './stripe-core';

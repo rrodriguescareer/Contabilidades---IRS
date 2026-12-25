@@ -4,7 +4,7 @@ import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {session,identity} from './auth';
-import {siteUrl} from './supabase';
+import {siteUrl} from './base-de-dados';
 import {IS_MANAGEMENT} from './app';
 import {uuid} from './data';
 import {validEmail} from './validation';

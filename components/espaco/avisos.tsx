@@ -1,17 +1,15 @@
-import { createClient } from '@supabase/supabase-js';
-import { configuration } from '@/lib/supabase';
+import { clientePublico } from '@/lib/bd';
+import { configuration } from '@/lib/base-de-dados';
 import e from './avisos.module.css';
 
 type Aviso = { id: string; mensagem: string; tom: string };
 
-/* A faixa de avisos, no topo da plataforma. Lida com a chave pública: são
+/* A faixa de avisos, no topo da plataforma. Lida sem sessão: são
    avisos para toda a gente, e a política só devolve os que estão no ar. */
 export async function FaixaDeAvisos() {
-  const config = configuration();
-  if (!config) return null;
+  if (!configuration()) return null;
 
-  const cliente = createClient(config.url, config.key, { auth: { persistSession: false } });
-  const { data } = await cliente
+  const { data } = await clientePublico()
     .from('avisos')
     .select('id,mensagem,tom')
     .eq('no_irs', true)

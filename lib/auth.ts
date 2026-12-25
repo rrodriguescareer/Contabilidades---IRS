@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
-import { configuration, supabase } from './supabase';
+import { configuration, baseDeDados } from './base-de-dados';
 import { portalContext } from './portal-context';
 
 const erro = (mensagem: string) => `/entrar?erro=${encodeURIComponent(mensagem)}`;
@@ -16,7 +16,7 @@ export function gabineteNaGestao(caminho = '/irs') {
 /** Quem está autenticado, sem decidir para onde vai. */
 export const identity = cache(async function identity() {
   if (!configuration()) redirect('/entrar');
-  const client = await supabase();
+  const client = await baseDeDados();
 
   // getSession só lê o token. É o PostgREST que valida assinatura e validade,
   // e get_portal_context deriva a identidade de auth.uid(), nunca do cookie.

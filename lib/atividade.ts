@@ -1,6 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { adminClient } from './admin-client';
+import { origemDoPedido } from './bd/origem';
 
 /* O registo de atividade: a prova numa contestação de pagamento. Guarda-se
    de onde veio cada passo (IP e browser), porque é isso que o Stripe pede
@@ -10,7 +11,8 @@ import { adminClient } from './admin-client';
 async function origem() {
   try {
     const h = await headers();
-    const ip = (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || null;
+    const origem = origemDoPedido(h);
+    const ip = origem === 'local' ? null : origem;
     return { ip, agente: (h.get('user-agent') || '').slice(0, 400) || null };
   } catch {
     return { ip: null, agente: null };
