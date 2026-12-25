@@ -29,8 +29,8 @@ export async function saveProfile(form:FormData){
   // O alerta é o que leva o caso até mim: se falhar, quero saber nos registos
   // em vez de o cliente ficar à espera de um contacto que nunca vem.
   if(semAlerta)console.info(JSON.stringify({event:'rr_alerta_nif_falhou',erro:semAlerta.message}));
-  // O NIF não vai no endereço: é dado pessoal. Vai só o tipo de conflito, e
-  // o ecrã pede o número outra vez — o que serve também de reconfirmação.
+  // O NIF não vai no endereço: é dado pessoal. Vai só o tipo de conflito, e o
+  // ecrã encaminha para o contabilista, que confirma de quem é o número.
   redirect(`/onboarding?conflito=${tipo}`);
  }
 
